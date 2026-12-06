@@ -1,0 +1,58 @@
+services:
+  - type: web
+    name: netsentinel-api
+    runtime: python
+    plan: 1c-2g
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/ready
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.16
+      - key: APP_ENV
+        value: production
+      - key: APP_NAME
+        value: NetSentinel
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        fromDatabase:
+          name: netsentinel-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      - key: MAX_UPLOAD_MB
+        value: "20"
+      - key: MAX_DATASET_ROWS
+        value: "100000"
+      - key: CORS_ORIGINS
+        value: https://netsentinel-ui.onrender.com
+
+  - type: web
+    name: netsentinel-ui
+    runtime: python
+    plan: 0.5c-512mb
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run frontend/app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.16
+      - key: API_BASE_URL
+        value: https://netsentinel-api.onrender.com
+      - key: API_TIMEOUT_SECONDS
+        value: "120"
+
+databases:
+  - name: netsentinel-db
+    databaseName: netsentinel
+    user: netsentinel
+    plan: 0.5c-1g
+    diskSizeGB: 15
+    region: singapore

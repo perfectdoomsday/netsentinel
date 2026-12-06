@@ -1,0 +1,15 @@
+<style>
+:root { --ns-navy: #11274a; --ns-blue: #1c6eaa; --ns-cyan: #1ca4dd; --ns-gold: #d09640; }
+[data-testid="stAppViewContainer"] { background: linear-gradient(145deg, #f6f8fc 0%, #edf2f8 100%); }
+[data-testid="stSidebar"] { background: #102442; }
+[data-testid="stSidebar"] * { color: #f5f8ff !important; }
+.block-container { padding-top: 2rem; max-width: 1440px; }
+.page-title { font-size: 2.1rem; font-weight: 750; color: #142d50; letter-spacing: -0.04em; }
+.page-subtitle { color: #65758b; margin: .25rem 0 1.4rem 0; font-size: .98rem; }
+div[data-testid="stMetric"] { background: white; border: 1px solid #e5ebf3; border-radius: 14px; padding: 16px 18px; box-shadow: 0 4px 14px rgba(17,39,74,.04); }
+div[data-testid="stForm"] { background: white; border: 1px solid #e5ebf3; border-radius: 14px; padding: 1.1rem; }
+.stButton > button, [data-testid="stFormSubmitButton"] > button { border-radius: 10px; border: 0; background: #173b68; color: white; font-weight: 650; }
+.stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover { background: #1c6eaa; color: white; }
+div[data-testid="stDataFrame"] { border: 1px solid #e5ebf3; border-radius: 12px; overflow: hidden; }
+section[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 14px; }
+</style>
