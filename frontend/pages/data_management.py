@@ -77,4 +77,4 @@ def render(token: str, role: str):
             else:
                 st.success(f"Dataset record #{int(delete_id)} deleted.")
                 st.rerun()
-    st.caption("Uploaded source files are processed in memory and are not retained. Dataset metadata and detection results are stored in PostgreSQL.")
+    st.caption("Tabular uploads are processed in memory. PCAP captures and extracted flow CSVs are retained under DATA_DIR until the owner or an Admin deletes them.")

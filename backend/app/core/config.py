@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:8501"
     max_upload_mb: int = Field(default=20, ge=1, le=100)
     max_dataset_rows: int = Field(default=100_000, ge=100, le=1_000_000)
+    data_dir: str = ".data"
+    max_pcap_upload_mb: int = Field(default=512, ge=1, le=2048)
+    max_pcap_flows: int = Field(default=2_000_000, ge=100, le=10_000_000)
+    pcap_processing_timeout_seconds: int = Field(default=1800, ge=30, le=7200)
+    pcap_scan_chunk_rows: int = Field(default=20_000, ge=1000, le=100_000)
+    cicflowmeter_bin: str = "cicflowmeter"
     bootstrap_admin_email: str | None = None
     bootstrap_admin_password: SecretStr | None = None
 

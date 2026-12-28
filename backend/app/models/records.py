@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, JSON
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.database import Base
@@ -30,6 +30,24 @@ class Dataset(Base):
     detection_runs = relationship("DetectionRun", back_populates="dataset")
 
 
+class PcapCapture(Base):
+    __tablename__ = "pcap_captures"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    raw_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    flows_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    flow_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    column_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    columns_json: Mapped[list] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="Processed", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    detection_runs = relationship("DetectionRun", back_populates="pcap_capture")
+
 class ModelArtifact(Base):
     __tablename__ = "model_artifacts"
 
@@ -58,6 +76,7 @@ class DetectionRun(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     dataset_id: Mapped[int | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"), nullable=True)
+    pcap_capture_id: Mapped[int | None] = mapped_column(ForeignKey("pcap_captures.id", ondelete="SET NULL"), nullable=True, index=True)
     model_id: Mapped[int] = mapped_column(ForeignKey("model_artifacts.id", ondelete="RESTRICT"), index=True)
     status: Mapped[str] = mapped_column(String(20), default="Completed", nullable=False)
     total_flows: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -72,6 +91,7 @@ class DetectionRun(Base):
     owner = relationship("User", back_populates="detections")
     dataset = relationship("Dataset", back_populates="detection_runs")
     model = relationship("ModelArtifact", back_populates="detection_runs")
+    pcap_capture = relationship("PcapCapture", back_populates="detection_runs")
 
 
 class AuditLog(Base):

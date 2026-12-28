@@ -68,8 +68,13 @@ def get(path: str, token: str):
     return request("GET", path, token)
 
 
-def post(path: str, token: str, *, json: dict | None = None, data: dict | None = None, files: dict | None = None):
-    return request("POST", path, token, json=json, data=data, files=files)
+def post(path: str, token: str, *, json: dict | None = None, data: dict | None = None, files: dict | None = None, timeout: int | None = None):
+    return request("POST", path, token, json=json, data=data, files=files, timeout=timeout)
+
+
+def download(path: str, token: str, timeout: int = 1800) -> bytes:
+    """Download a binary or CSV response from the API."""
+    return request("GET", path, token, timeout=timeout)
 
 
 def patch(path: str, token: str, *, json: dict):
