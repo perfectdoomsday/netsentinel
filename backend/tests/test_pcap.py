@@ -115,3 +115,19 @@ def test_feature_alignment_rejects_incompatible_model_schema():
     with pytest.raises(HTTPException) as mismatch:
         _align_model_features(frame, ["Flow Duration", "Total Fwd Packets"], minimum_coverage=0.8)
     assert mismatch.value.status_code == 422
+
+
+
+def test_more_python_cicflowmeter_field_aliases_match_cic_ids_names():
+    pairs = [
+        ("pkt_size_avg", "Average Packet Size"),
+        ("fwd_header_len", "Fwd Header Length"),
+        ("bwd_header_len", "Bwd Header Length"),
+        ("fwd_iat_tot", "Fwd IAT Total"),
+        ("bwd_iat_tot", "Bwd IAT Total"),
+        ("fwd_act_data_pkts", "Act Data Pkt Fwd"),
+        ("fin_flag_cnt", "FIN Flag Count"),
+        ("syn_flag_cnt", "SYN Flag Count"),
+    ]
+    for extractor_name, labelled_name in pairs:
+        assert _feature_key(extractor_name) == _feature_key(labelled_name)

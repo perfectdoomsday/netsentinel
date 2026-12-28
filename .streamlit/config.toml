@@ -1,0 +1,4 @@
+[server]
+# Largest provided capture is 214 MB; allow headroom for future captures.
+maxUploadSize = 550
+maxMessageSize = 600

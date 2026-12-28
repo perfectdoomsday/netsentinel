@@ -113,7 +113,7 @@ NetSentinel is a supervised network-flow classifier, not a packet-capture engine
 
 ## 7. Prerequisites
 
-- Python 3.11 or 3.12 (Python 3.12.16 is pinned for Render and the recommended local version).
+- Python 3.12 or newer (the pinned CICFlowMeter dependency requires Python 3.12+; Render is configured for Python 3.12.16).
 - Git.
 - PostgreSQL for production. SQLite is sufficient for local experimentation.
 - A GitHub account for CI/CD and a Render account for deployment.
