@@ -61,7 +61,6 @@ _FEATURE_ALIASES = {
     "fwd_iat_tot": "fwd_iat_total",
     "bwd_iat_tot": "bwd_iat_total",
     "fwd_act_data_pkts": "act_data_pkt_fwd",
-    "bwd_seg_size_avg": "average_backward_segment_size",
     "fwd_byts_b_avg": "fwd_avg_bytes_bulk",
     "fwd_pkts_b_avg": "fwd_avg_packets_bulk",
     "bwd_byts_b_avg": "bwd_avg_bytes_bulk",
