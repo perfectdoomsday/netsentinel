@@ -223,7 +223,7 @@ uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 **Terminal 2 — Streamlit:**
 
 ```bash
-streamlit run frontend/app.py
+python -m streamlit run frontend/app.py
 ```
 
 Open http://localhost:8501. The frontend defaults to `http://localhost:8000`. To change it, set `API_BASE_URL` in the frontend environment. For example:

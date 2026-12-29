@@ -27,20 +27,27 @@ def render(token: str):
 
     left, right = st.columns([1.2, 1])
     with left:
-        st.subheader("Predicted traffic classes")
+        st.subheader("Predicted traffic classes · latest 8 scans")
         distribution = data.get("attack_distribution", {})
         if distribution:
             chart_df = pd.DataFrame(
                 [{"Class": name, "Flows": count} for name, count in distribution.items()]
             ).set_index("Class").sort_values("Flows", ascending=False)
             st.bar_chart(chart_df, height=300)
+            st.caption("Class counts are aggregated from the eight most recent detection runs.")
         else:
-            empty_state("No detections yet", "Train a model and scan a labelled or unlabelled network-flow CSV to populate the dashboard.")
+            empty_state(
+                "No detections yet",
+                "Train a model and scan a labelled or unlabelled network-flow CSV to populate the dashboard.",
+            )
+
     with right:
         st.subheader("System status")
         st.success("Frontend connected to the API")
         st.caption("Database-backed metrics are loaded from your account's saved execution history.")
-        st.markdown(f"**Stored datasets:** {data['datasets']}  \n**Registered models:** {data['models']}")
+        st.markdown(
+            f"**Stored datasets:** {data['datasets']}  \n**Registered models:** {data['models']}"
+        )
 
     st.subheader("Recent activity")
     recent = data.get("recent_runs", [])
