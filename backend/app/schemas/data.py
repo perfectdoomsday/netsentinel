@@ -56,6 +56,7 @@ class DetectionRead(BaseModel):
 
     id: int
     dataset_id: int | None
+    pcap_capture_id: int | None = None
     model_id: int
     status: str
     total_flows: int
@@ -77,3 +78,18 @@ class DashboardSummary(BaseModel):
     models: int
     recent_runs: list[DetectionRead] = Field(default_factory=list)
     attack_distribution: dict[str, int] = Field(default_factory=dict)
+
+
+
+class PcapCaptureRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    filename: str
+    file_size_bytes: int
+    sha256: str
+    flow_count: int
+    column_count: int
+    columns_json: list[str]
+    status: str
+    created_at: datetime

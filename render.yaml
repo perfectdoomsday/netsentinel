@@ -4,6 +4,10 @@ services:
     runtime: python
     plan: 1c-2g
     region: singapore
+    disk:
+      name: netsentinel-pcap-data
+      mountPath: /var/data/netsentinel
+      sizeGB: 20
     buildCommand: pip install -r requirements.txt
     preDeployCommand: alembic upgrade head
     startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
@@ -30,6 +34,16 @@ services:
         value: "20"
       - key: MAX_DATASET_ROWS
         value: "100000"
+      - key: DATA_DIR
+        value: /var/data/netsentinel
+      - key: MAX_PCAP_UPLOAD_MB
+        value: "512"
+      - key: MAX_PCAP_FLOWS
+        value: "2000000"
+      - key: PCAP_PROCESSING_TIMEOUT_SECONDS
+        value: "1800"
+      - key: PCAP_SCAN_CHUNK_ROWS
+        value: "20000"
       - key: CORS_ORIGINS
         value: https://netsentinel-ui.onrender.com
 

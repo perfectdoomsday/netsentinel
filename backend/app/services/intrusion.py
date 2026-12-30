@@ -1,4 +1,5 @@
 import pickle
+import re
 import time
 from collections import Counter
 
@@ -13,8 +14,110 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sqlalchemy.orm import Session
 
-from backend.app.models.records import DetectionRun, ModelArtifact
+from backend.app.core.config import settings
+from backend.app.models.records import Dataset, DetectionRun, ModelArtifact, PcapCapture
 from backend.app.services.datasets import create_dataset_record
+
+
+_FEATURE_ALIASES = {
+    "tot_fwd_pkts": "total_fwd_packets",
+    "tot_bwd_pkts": "total_backward_packets",
+    "totlen_fwd_pkts": "total_length_of_fwd_packets",
+    "totlen_bwd_pkts": "total_length_of_bwd_packets",
+    "fwd_pkt_len_max": "fwd_packet_length_max",
+    "fwd_pkt_len_min": "fwd_packet_length_min",
+    "fwd_pkt_len_mean": "fwd_packet_length_mean",
+    "fwd_pkt_len_std": "fwd_packet_length_std",
+    "bwd_pkt_len_max": "bwd_packet_length_max",
+    "bwd_pkt_len_min": "bwd_packet_length_min",
+    "bwd_pkt_len_mean": "bwd_packet_length_mean",
+    "bwd_pkt_len_std": "bwd_packet_length_std",
+    "flow_byts_s": "flow_bytes_s",
+    "flow_pkts_s": "flow_packets_s",
+    "pkt_len_min": "min_packet_length",
+    "pkt_len_max": "max_packet_length",
+    "pkt_len_mean": "packet_length_mean",
+    "pkt_len_std": "packet_length_std",
+    "pkt_len_var": "packet_length_variance",
+    "avg_pkt_size": "average_packet_size",
+    "avg_fwd_seg_size": "average_fwd_segment_size",
+    "avg_bwd_seg_size": "average_backward_segment_size",
+    "subflow_fwd_pkts": "subflow_fwd_packets",
+    "subflow_fwd_byts": "subflow_fwd_bytes",
+    "subflow_bwd_pkts": "subflow_backward_packets",
+    "subflow_bwd_byts": "subflow_backward_bytes",
+    "init_fwd_win_byts": "init_win_bytes_forward",
+    "init_bwd_win_byts": "init_win_bytes_backward",
+    "dst_port": "destination_port",
+    "src_port": "source_port",
+    "dst_ip": "destination_ip",
+    "src_ip": "source_ip",
+    "fwd_seg_size_min": "min_seg_size_forward",
+    "fwd_seg_size_avg": "average_fwd_segment_size",
+    "bwd_seg_size_avg": "average_backward_segment_size",
+    "pkt_size_avg": "average_packet_size",
+    "fwd_header_len": "fwd_header_length",
+    "bwd_header_len": "bwd_header_length",
+    "fwd_iat_tot": "fwd_iat_total",
+    "bwd_iat_tot": "bwd_iat_total",
+    "fwd_act_data_pkts": "act_data_pkt_fwd",
+    "fwd_byts_b_avg": "fwd_avg_bytes_bulk",
+    "fwd_pkts_b_avg": "fwd_avg_packets_bulk",
+    "bwd_byts_b_avg": "bwd_avg_bytes_bulk",
+    "bwd_pkts_b_avg": "bwd_avg_packets_bulk",
+    "fwd_blk_rate_avg": "fwd_avg_bulk_rate",
+    "bwd_blk_rate_avg": "bwd_avg_bulk_rate",
+    "fin_flag_cnt": "fin_flag_count",
+    "syn_flag_cnt": "syn_flag_count",
+    "rst_flag_cnt": "rst_flag_count",
+    "psh_flag_cnt": "psh_flag_count",
+    "ack_flag_cnt": "ack_flag_count",
+    "urg_flag_cnt": "urg_flag_count",
+    "ece_flag_cnt": "ece_flag_count",
+}
+
+
+def _feature_key(name: object) -> str:
+    key = re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
+    return _FEATURE_ALIASES.get(key, key)
+
+
+def _align_model_features(
+    df: pd.DataFrame,
+    feature_names: list[str],
+    *,
+    minimum_coverage: float = 0.0,
+) -> pd.DataFrame:
+    """Align CICFlowMeter names to the model's training feature order."""
+    source_by_key: dict[str, str] = {}
+    for column in df.columns:
+        key = _feature_key(column)
+        if key in source_by_key:
+            raise HTTPException(status_code=422, detail=f"Ambiguous flow feature columns map to {key}")
+        source_by_key[key] = str(column)
+
+    aligned = pd.DataFrame(index=df.index)
+    matched = 0
+    for target in feature_names:
+        source = source_by_key.get(_feature_key(target))
+        if source is None:
+            aligned[target] = np.nan
+        else:
+            aligned[target] = df[source]
+            matched += 1
+
+    coverage = matched / max(len(feature_names), 1)
+    if coverage < minimum_coverage:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"PCAP flow features match only {coverage:.0%} of this model's training "
+                f"features; at least {minimum_coverage:.0%} is required. Train with a "
+                "compatible labelled CICFlowMeter flow dataset."
+            ),
+        )
+    return aligned
+
 
 BENIGN_LABELS = {"benign", "normal", "normal traffic", "benign traffic", "clean", "0", "false", "safe"}
 
@@ -161,11 +264,9 @@ def scan_dataframe(
     except Exception as exc:  # corrupted server-side artifact
         raise HTTPException(status_code=500, detail="Stored model artifact could not be loaded") from exc
     feature_names = model.feature_columns_json
-    matrix = df.drop(columns=[model.target_column], errors="ignore").copy()
-    for name in feature_names:
-        if name not in matrix.columns:
-            matrix[name] = np.nan
-    matrix = matrix[feature_names].apply(lambda column: pd.to_numeric(column, errors="coerce"))
+    matrix = _align_model_features(
+        df.drop(columns=[model.target_column], errors="ignore"), feature_names
+    ).apply(lambda column: pd.to_numeric(column, errors="coerce"))
     matrix = matrix.replace([np.inf, -np.inf], np.nan)
     if matrix.notna().sum().sum() == 0:
         raise HTTPException(status_code=422, detail="Uploaded traffic data has no usable values for this model")
@@ -203,6 +304,110 @@ def scan_dataframe(
         average_confidence=float(np.mean(confidences)),
         duration_ms=duration_ms,
         result_preview_json=result_preview,
+    )
+    db.add(run)
+    db.flush()
+    return run, dataset
+
+
+
+def scan_pcap_capture(
+    db: Session,
+    owner_id: int,
+    model: ModelArtifact,
+    capture: PcapCapture,
+) -> tuple[DetectionRun, Dataset]:
+    """Scan a PCAP-derived flow file in bounded chunks."""
+    from pathlib import Path
+
+    started = time.perf_counter()
+    flow_path = Path(capture.flows_path).resolve()
+    data_root = Path(settings.data_dir).expanduser().resolve()
+    if not flow_path.is_file() or not flow_path.is_relative_to(data_root):
+        raise HTTPException(status_code=404, detail="Processed flow file is unavailable")
+
+    try:
+        pipeline = pickle.loads(model.artifact_blob)
+        columns = list(pd.read_csv(flow_path, nrows=0).columns)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="Could not load model or processed flow CSV") from exc
+
+    _align_model_features(pd.DataFrame(columns=columns), model.feature_columns_json, minimum_coverage=0.8)
+
+    counts: Counter = Counter()
+    total_rows = 0
+    benign = 0
+    confidence_sum = 0.0
+    usable_values = 0
+    null_cells = 0
+    preview: list[dict] = []
+
+    try:
+        for chunk in pd.read_csv(flow_path, chunksize=settings.pcap_scan_chunk_rows, low_memory=False):
+            matrix = _align_model_features(
+                chunk.drop(columns=[model.target_column], errors="ignore"),
+                model.feature_columns_json,
+                minimum_coverage=0.8,
+            ).apply(lambda column: pd.to_numeric(column, errors="coerce"))
+            matrix = matrix.replace([np.inf, -np.inf], np.nan)
+            usable_values += int(matrix.notna().sum().sum())
+            null_cells += int(matrix.isna().sum().sum())
+            predictions = pipeline.predict(matrix)
+            probabilities = pipeline.predict_proba(matrix)
+            confidences = probabilities.max(axis=1)
+
+            counts.update(map(str, predictions))
+            benign += sum(1 for prediction in predictions if is_benign(prediction))
+            confidence_sum += float(np.sum(confidences))
+            for offset, (prediction, confidence) in enumerate(zip(predictions, confidences, strict=False)):
+                if len(preview) >= 50:
+                    break
+                preview.append(
+                    {
+                        "row": total_rows + offset + 1,
+                        "prediction": str(prediction),
+                        "confidence": round(float(confidence), 4),
+                        "classification": "Benign" if is_benign(prediction) else "Malicious",
+                    }
+                )
+            total_rows += len(chunk)
+            if total_rows > settings.max_pcap_flows:
+                raise HTTPException(status_code=413, detail="Processed flow count exceeds the configured limit")
+    except HTTPException:
+        raise
+    except (OSError, ValueError, TypeError, pd.errors.ParserError) as exc:
+        raise HTTPException(status_code=422, detail=f"Could not scan processed flow data: {exc}") from exc
+
+    if total_rows == 0 or usable_values == 0:
+        raise HTTPException(status_code=422, detail="Capture contains no usable numeric flow features")
+
+    dataset = Dataset(
+        owner_id=owner_id,
+        filename=capture.filename[:255],
+        file_format="pcap",
+        file_size_bytes=capture.file_size_bytes,
+        sha256=capture.sha256,
+        row_count=total_rows,
+        column_count=len(columns),
+        columns_json=columns,
+        null_cells=null_cells,
+        duplicate_rows=0,
+    )
+    db.add(dataset)
+    db.flush()
+    run = DetectionRun(
+        owner_id=owner_id,
+        dataset_id=dataset.id,
+        pcap_capture_id=capture.id,
+        model_id=model.id,
+        status="Completed",
+        total_flows=total_rows,
+        malicious_flows=total_rows - benign,
+        benign_flows=benign,
+        attack_distribution_json=dict(counts),
+        average_confidence=confidence_sum / total_rows,
+        duration_ms=max(0, int((time.perf_counter() - started) * 1000)),
+        result_preview_json=preview,
     )
     db.add(run)
     db.flush()

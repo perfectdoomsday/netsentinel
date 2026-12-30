@@ -17,3 +17,10 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
+
+# Network captures and derived flows (private telemetry; never commit)
+*.pcap
+*.pcapng
+*.pcap_ISCX
+*.flows.csv
+.data/
